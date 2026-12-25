@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ClockLab/ClockLab.csproj" />
+  <Project Path="Checks/Checks.csproj" />
+</Solution>

@@ -1,0 +1,63 @@
+name: ClockLab Windows
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Проверить расчёты и рисунки
+        run: dotnet run --project Checks/Checks.csproj -c Release
+
+      - name: Установить .NET MAUI для Windows
+        run: dotnet workload install maui-windows
+
+      - name: Собрать автономную версию Windows x64
+        run: >
+          dotnet publish ClockLab/ClockLab.csproj
+          -f net10.0-windows10.0.19041.0 -c Release
+          -p:RuntimeIdentifierOverride=win-x64
+          -p:WindowsPackageType=None
+          -p:WindowsAppSDKSelfContained=true
+          -p:SelfContained=true
+          -o artifacts/app
+
+      - name: Проверить файлы и подготовить архив
+        shell: pwsh
+        run: |
+          if (!(Test-Path "artifacts/app/ClockLab.exe")) { throw "ClockLab.exe missing" }
+          if (!(Test-Path "artifacts/app/coreclr.dll")) { throw "Missing .NET runtime" }
+          Compress-Archive -Path artifacts/app/* -DestinationPath artifacts/ClockLab-win-x64.zip
+
+      - name: Сохранить результат сборки
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClockLab-win-x64
+          path: artifacts/app/
+          if-no-files-found: error
+
+      - name: Опубликовать ZIP в разделе Releases
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v1.0.$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
+          gh release create $tag artifacts/ClockLab-win-x64.zip --target $env:GITHUB_SHA --latest --title "ClockLab $tag" --notes "Распакуйте архив целиком и запустите ClockLab.exe. Windows x64."
