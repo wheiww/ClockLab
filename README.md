@@ -51,4 +51,4 @@ dotnet publish ClockLab/ClockLab.csproj -f net10.0-windows10.0.19041.0 -c Releas
 .\artifacts\app\ClockLab.exe
 ```
 
-[GitHub Actions](.github/workflows/windows.yml) выполняет проверки и собирает приложение только на Windows. Успешная сборка основной ветки публикует ZIP в разделе Releases. В разделе Actions также сохраняется артефакт с файлами приложения.
+[GitHub Actions](.github/workflows/windows.yml) выполняет проверки и собирает приложение только на Windows. Перед упаковкой задача запускает ClockLab.exe, ждёт появления главного окна и проверяет, что оно отвечает. Успешная сборка основной ветки публикует ZIP в разделе Releases. В разделе Actions также сохраняется артефакт с файлами приложения.

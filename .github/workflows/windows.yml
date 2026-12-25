@@ -40,12 +40,35 @@ jobs:
           -p:SelfContained=true
           -o artifacts/app
 
-      - name: Проверить файлы и подготовить архив
+      - name: Проверить запуск окна на Windows
         shell: pwsh
         run: |
-          if (!(Test-Path "artifacts/app/ClockLab.exe")) { throw "ClockLab.exe missing" }
+          $folder = (Resolve-Path "artifacts/app").Path
+          $exe = Join-Path $folder "ClockLab.exe"
+          if (!(Test-Path $exe)) { throw "ClockLab.exe missing" }
           if (!(Test-Path "artifacts/app/coreclr.dll")) { throw "Missing .NET runtime" }
-          Compress-Archive -Path artifacts/app/* -DestinationPath artifacts/ClockLab-win-x64.zip
+          $app = Start-Process -FilePath $exe -WorkingDirectory $folder -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "ClockLab exited with code $($app.ExitCode)" }
+            } until ($app.MainWindowHandle -ne 0 -or (Get-Date) -ge $deadline)
+            if ($app.MainWindowHandle -eq 0) { throw "No main window" }
+            Start-Sleep -Seconds 3
+            $app.Refresh()
+            if ($app.HasExited -or !$app.Responding) { throw "Window is not responding" }
+            Write-Host "Window is responding: $($app.MainWindowTitle)"
+          } finally {
+            if (!$app.HasExited) {
+              $null = $app.CloseMainWindow()
+              if (!$app.WaitForExit(5000)) { $app.Kill() }
+            }
+          }
+
+      - name: Подготовить архив
+        run: Compress-Archive -Path artifacts/app/* -DestinationPath artifacts/ClockLab-win-x64.zip
 
       - name: Сохранить результат сборки
         uses: actions/upload-artifact@v7
